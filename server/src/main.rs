@@ -3,6 +3,7 @@ mod config;
 mod models;
 mod db;
 mod auth;
+mod handler;
 
 use errors::AppResult;
 use config::Config;
