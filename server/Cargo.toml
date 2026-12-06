@@ -4,5 +4,18 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-axum = "0.8.9"
+argon2 = "0.6.0"
+axum = { version = "0.8.9", features = ["multipart", "ws"] }   # features added
+chrono = { version = "0.4.45", features = ["serde"] }
+dotenvy = "0.15.7"
+getrandom = "0.4.3"
+jsonwebtoken = { version = "12.0.0", features = ["rust_crypto"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1"                                               # new, required by error.rs
+sha2 = "0.11.3"
+sqlx = { version = "0.9.1", features = ["runtime-tokio", "tls-rustls", "postgres", "chrono", "uuid"] }  # "uuid" added
+thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["full"] }
+tracing = "0.1"                                                # new, required by error.rs
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }  # new, to see the logs
+uuid = { version = "1.29.3", features = ["v4", "serde"] }      # features added

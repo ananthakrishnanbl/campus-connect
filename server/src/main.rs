@@ -1,29 +1,17 @@
-use axum::{
-    Router,
-    routing::{get,post},
-    extract::Path,
-    http::StatusCode,
-};
+mod errors;
+mod config;
+mod models;
+mod db;
+mod auth;
 
-async fn root()->(StatusCode, &'static str){
-    (StatusCode::OK, "HELLO HOW ARE YOU")
-}
-
-async fn any(Path(something): Path<String>) -> (StatusCode, String){
-    (StatusCode::OK, something)
-}
+use errors::AppResult;
+use config::Config;
 
 #[tokio::main]
-async fn main(){
+async fn main()->AppResult<()>{
+    dotenvy::dotenv().ok();
 
-    let app=Router::new()
-        .route("/",get(root))
-        .route("/{*something}",get(any).post(any));
+    let config=Config::new();
 
-    let listener=tokio::net::TcpListener::bind("0.0.0.0:3000")
-        .await
-        .unwrap();
-
-    axum::serve(listener,app).await.unwrap();
-
+    Ok(())
 }
