@@ -1,5 +1,3 @@
-use serde_json::error;
-use uuid::Uuid;
 use serde::Deserialize;
 use sqlx::PgPool;
 use crate::errors::{ AppError, AppResult };
@@ -55,9 +53,13 @@ pub struct LoginUser{
     pub email: Option<String>,
     pub password: String,
 }
+pub enum LoginType{
+    Email(String),
+    UserName(string)
+}
 
 impl LoginUser{
-    pub fn validate(&self)->AppResult<()>{
+    pub fn validate(&self)->AppResult<LoginType>{
         if self.password.len() > 128 {
             return Err(AppError::Validation("password is too long".to_string()));
         }
@@ -71,7 +73,8 @@ impl LoginUser{
         match (username, email){
             (Some(_),Some(_))=> Err(AppError::Validation("Provide either email or username, not both".to_string())),
             (None,None)=> Err(AppError::Validation("Provide either email or username".to_string())),
-            _=> Ok(()),
+            (Some(username),None)=> Ok(LoginType::UserName(username.to_string())),
+            (None, Some(email))=>Ok(LoginType::Email(email.to_string()))
         }
     }
 }

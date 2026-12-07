@@ -8,7 +8,7 @@ pub async fn get_token_info(
     pool: &PgPool,
     token: &str
 ) -> AppResult<Option<UserTokenRow>>{
-    let token_row=sqlx::query_as::<_,UserRow>(
+    let token_row=sqlx::query_as::<_,UserTokenRow>(
         "Select * FROM  user_tokens where id=$1"
     )
     .bind(token)
@@ -20,11 +20,10 @@ pub async fn get_token_info(
 pub async fn add_token_info(
     pool: &PgPool,
     token: &str,
-    exp: u64,
+    exp: Duration,
     id: Uuid
 ) -> AppResult<UserTokenRow>{
     let now:DateTime<Utc>=Utc::now();
-    let expiry_at=now + Duration::seconds(exp as i64);
     let token_info=sqlx::query_as::<_,UserTokenRow>(
         "INSERT INTO users (refresh_token, user_id, expires_at, created_at)
          VALUES ($1, $2, $3, $4)
@@ -32,7 +31,7 @@ pub async fn add_token_info(
     )
     .bind(token)
     .bind(id)
-    .bind(expiry_at)
+    .bind(exp)
     .bind(now)
     .fetch_one(pool)
     .await?;
@@ -43,7 +42,7 @@ pub async fn cycle_token(
     pool: &PgPool,
     old_token: &str,
     new_token: &str,
-    exp: u64
+    exp: Duration
 ) -> AppResult<UserTokenRow>{
     let mut tx = pool.begin().await?;
 
@@ -56,7 +55,6 @@ pub async fn cycle_token(
     .ok_or(AppError::InvalidToken)?;
 
     let now:DateTime<Utc>=Utc::now();
-    let expiry_at=now + Duration::seconds(exp as i64);
     let token_info=sqlx::query_as::<_,UserTokenRow>(
         "INSERT INTO users (refresh_token, user_id, expires_at, created_at)
          VALUES ($1, $2, $3, $4)
@@ -64,7 +62,7 @@ pub async fn cycle_token(
     )
     .bind(new_token)
     .bind(user_id)
-    .bind(expiry_at)
+    .bind(exp)
     .bind(now)
     .fetch_one(&mut *tx)
     .await?;

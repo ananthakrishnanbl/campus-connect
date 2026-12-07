@@ -5,9 +5,10 @@ use serde::{Deserialize, Serialize};
 use sqlx::postgres::PgPool;
 use uuid::Uuid;
 use sha2::{Digest, Sha256};
+use std::time::Duration;
+use chrono::Utc;
 use crate::{
     db::{
-        rows::UserTokenRow,
         user_tokens::get_token_info
     }, errors::{AppError, AppResult}, models::response::Tokens
 };
@@ -20,14 +21,13 @@ struct Claims{
 
 fn get_access_token(
     id:Uuid,
-    exp: u64,
-    secret: &[u8]
+    exp: Duration,
+    key: &EncodingKey
 ) -> AppResult<String>{
     let claim= Claims{
         uid: id,
-        exp: get_current_timestamp() + exp
+        exp: get_current_timestamp() + exp.as_secs()
     };
-    let key=EncodingKey::from_secret(secret)?;
     Ok(
     encode(&Header::default(), &claim, &key)?
     )
@@ -35,9 +35,8 @@ fn get_access_token(
 
 pub fn verify_access_token(
     token: &str,
-    secret: &[u8],
+    key:&DecodingKey,
 ) -> AppResult<Uuid>{
-    let key=DecodingKey::from_secret(secret)?;
     let user_id=decode::<Claims>(token, &key,&Validation::new(Algorithm::HS256))?.claims.uid;
     Ok(user_id)
 }
@@ -51,12 +50,12 @@ fn get_refresh_token() -> AppResult<String>{
 
 pub fn issue_tokens(
     id:Uuid,
-    exp: u64,
-    secret: &[u8]
+    exp: Duration,
+    key: &EncodingKey
 ) -> AppResult<Tokens>{
     Ok(
     Tokens{
-        access_tokens: get_access_token(id, exp, secret)?,
+        access_tokens: get_access_token(id, exp, key)?,
         refresh_tokens: get_refresh_token()?
     }
     )
@@ -78,6 +77,9 @@ pub async fn verify_refresh_token(
         .ok_or(AppError::InvalidToken)?;
     if token_info.user_id==user_id{
         Ok(user_id)
+    }
+    else if token_info.expires_at < Utc::now() {
+        Err(AppError::TokenExpired)
     }
     else{
         Err(AppError::InvalidToken)

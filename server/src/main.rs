@@ -1,5 +1,6 @@
 mod errors;
 mod config;
+mod appstate;
 mod models;
 mod db;
 mod auth;
