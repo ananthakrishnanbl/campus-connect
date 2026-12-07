@@ -4,6 +4,7 @@ mod appstate;
 mod models;
 mod db;
 mod auth;
+mod extractor;
 mod handler;
 mod routes;
 

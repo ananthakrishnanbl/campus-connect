@@ -14,3 +14,12 @@ pub struct User{
     pub profile_pic: Option<String>,
     pub tokens: Tokens
 }
+
+#[derive(Serialize)]
+pub struct UserProfile{
+    pub username: String,
+    pub name: String,
+    pub profile_pic: Option<String>,
+    pub bio: Option<String>,
+    pub gender: Option<String>,
+}
