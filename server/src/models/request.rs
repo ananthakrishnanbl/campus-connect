@@ -55,7 +55,7 @@ pub struct LoginUser{
 }
 pub enum LoginType{
     Email(String),
-    UserName(string)
+    UserName(String)
 }
 
 impl LoginUser{
