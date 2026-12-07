@@ -28,7 +28,7 @@ use crate::models::{
     }
 };
 
-pub async fn create_account(
+pub async fn register(
     State(state): State<AppState>,
     Json(user): Json<RegisterUser>
 ) -> AppResult<Json<User>>{

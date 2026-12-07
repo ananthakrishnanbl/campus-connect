@@ -24,6 +24,7 @@ pub async fn add_token_info(
     id: Uuid
 ) -> AppResult<UserTokenRow>{
     let now:DateTime<Utc>=Utc::now();
+    let exp=now + exp;
     let token_info=sqlx::query_as::<_,UserTokenRow>(
         "INSERT INTO users (refresh_token, user_id, expires_at, created_at)
          VALUES ($1, $2, $3, $4)
