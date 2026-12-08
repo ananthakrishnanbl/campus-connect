@@ -16,5 +16,6 @@ pub fn router(state: AppState) -> Router{
     .route("/register",post(auth::register))
     .route("/login",post(auth::login))
     .route("/profile/me",get(profile::me))
+    .route("/profile/{username}",get(profile::profile))
     .with_state(state)
 }
