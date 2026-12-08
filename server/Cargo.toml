@@ -7,7 +7,9 @@ edition = "2024"
 argon2 = "0.6.0"
 axum = { version = "0.8.9", features = ["multipart", "ws", "macros"] }   # features added
 chrono = { version = "0.4.45", features = ["serde"] }
+dashmap = "6.2.1"
 dotenvy = "0.15.7"
+futures-util = { version = "0.3.34", features = ["sink"] }
 getrandom = "0.4.3"
 jsonwebtoken = { version = "12.0.0", features = ["rust_crypto"] }
 serde = { version = "1.0.229", features = ["derive"] }

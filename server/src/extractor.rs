@@ -5,15 +5,15 @@ use axum::{
         request::Parts
     },
 };
-
+use serde::Serialize;
+use uuid::Uuid;
 use crate::{
     appstate::AppState, 
     errors::AppError,
     auth::tokens::verify_access_token
 };
 
-use uuid::Uuid;
-
+#[derive(Serialize)]
 pub struct AuthUser{
     pub id: Uuid
 }

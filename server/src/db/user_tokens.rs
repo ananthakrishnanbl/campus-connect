@@ -1,6 +1,7 @@
 use sqlx::postgres::PgPool;
 use uuid::Uuid;
-use chrono::{DateTime, Utc,Duration};
+use std::time::Duration;
+use chrono::{DateTime, Utc};
 use super::rows::UserTokenRow;
 use super::{AppResult,AppError};
 

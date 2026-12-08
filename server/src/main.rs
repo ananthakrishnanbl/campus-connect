@@ -5,6 +5,7 @@ mod models;
 mod db;
 mod auth;
 mod extractor;
+mod websocket;
 mod handler;
 mod routes;
 

@@ -11,7 +11,7 @@ use crate::{
     models::response::UserProfile
 };
 
-pub async fn profile_of_user(
+pub async fn me(
     State(state): State<AppState>,
     auth: AuthUser
 )->AppResult<Json<UserProfile>>{

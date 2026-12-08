@@ -1,15 +1,23 @@
-use axum::extract::{
-    State,
-    Json
+use axum::{
+    extract::{
+        State,
+        Json
+    }
 };
 use crate::{
     appstate::AppState,
     auth::{ password, tokens },
     errors::{ AppError, AppResult },
-    db::users::{
-        add_user,
-        get_user_by_email,
-        get_user_by_username,
+    db::{
+        users::{
+            add_user,
+            get_user_by_email,
+            get_user_by_id,
+            get_user_by_username,
+        },
+        user_tokens::{
+            add_token_info
+        }
     },
     models::{
         request::{
@@ -21,8 +29,7 @@ use crate::{
             User
         }
     },
-
-
+    extractor::AuthUser,
 };
 
 pub async fn register(
@@ -55,6 +62,13 @@ pub async fn register(
         state.jwt.access_ttl, 
         &state.jwt.encoding_key
     )?;
+    let hashed=tokens::hash_token(&tokens.refresh_tokens);
+    let _=add_token_info(
+        &state.db, 
+        &hashed, 
+        state.jwt.refresh_ttl, 
+        user_row.id
+    ).await?;
     Ok(
         Json(
         User { 
@@ -107,6 +121,13 @@ pub async fn login(
             state.jwt.access_ttl, 
             &state.jwt.encoding_key
         )?;
+        let hashed=tokens::hash_token(&tokens.refresh_tokens);
+        let _=add_token_info(
+            &state.db, 
+            &hashed, 
+            state.jwt.refresh_ttl, 
+            user_row.id
+        ).await?;
         Ok(
             Json(
                 User { 
@@ -119,4 +140,31 @@ pub async fn login(
         )
     }
 
+}
+
+pub async fn me(State(state): State<AppState>,user: AuthUser) -> AppResult<Json<User>>{
+    let user_row=get_user_by_id(&state.db, user.id).await?
+        .ok_or(AppError::InvalidToken)?;
+    let tokens=tokens::issue_tokens(
+        user_row.id, 
+        state.jwt.access_ttl, 
+        &state.jwt.encoding_key
+    )?;
+    let hashed=tokens::hash_token(&tokens.refresh_tokens);
+    let _=add_token_info(
+        &state.db, 
+        &hashed, 
+        state.jwt.refresh_ttl, 
+        user_row.id
+    ).await?;
+    Ok(
+        Json(
+            User { 
+                id: user_row.id, 
+                username: user_row.username, 
+                profile_pic: user_row.profile_pic, 
+                tokens
+            }
+        )
+    )
 }

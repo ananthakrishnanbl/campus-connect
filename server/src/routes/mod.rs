@@ -5,13 +5,16 @@ use axum::{
 use crate::appstate::AppState;
 use crate::handler::{
     auth,
-    profile
+    profile,
+    websocket
 };
 
 pub fn router(state: AppState) -> Router{
     Router::new()
+    .route("/me",get(auth::me))
+    .route("/ws", get(websocket::ws_upgrade))
     .route("/register",post(auth::register))
     .route("/login",post(auth::login))
-    .route("/profile",get(profile::profile_of_user))
+    .route("/profile/me",get(profile::me))
     .with_state(state)
 }

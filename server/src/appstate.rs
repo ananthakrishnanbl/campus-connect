@@ -1,8 +1,10 @@
 use std::{sync::Arc, time::Duration};
+use axum::extract::ws::Message;
+use dashmap::DashMap;
 use jsonwebtoken::{DecodingKey, EncodingKey};
 use sqlx::PgPool;
-use tokio::sync::Semaphore;
-
+use tokio::sync::{Semaphore,mpsc};
+use uuid::Uuid;
 use crate::errors::AppResult;
 
 pub struct JwtConfig {
@@ -16,6 +18,7 @@ pub struct JwtConfig {
 pub struct AppState {
     pub db: PgPool,                    // already cheap to clone (internally Arc)
     pub hash_limiter: Arc<Semaphore>,  // shared across all clones
+    pub clients: Arc<DashMap<Uuid,mpsc::Sender<Message>>>,
     pub jwt: Arc<JwtConfig>,           // one allocation, cheap clones
 }
 
@@ -44,6 +47,7 @@ impl AppState{
             Self { 
                 db: pool, 
                 hash_limiter: Arc::new(Semaphore::const_new(limit)), 
+                clients: Arc::new(DashMap::new()),
                 jwt: Arc::new(
                     JwtConfig::new(
                         &jwt_secret, 
