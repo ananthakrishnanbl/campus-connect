@@ -1,0 +1,44 @@
+.gender { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.gender__option { position: relative; flex: 1 0 auto; }
+
+.gender__option input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+
+.gender__option span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 10px;
+  border: var(--border);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  font-weight: 700;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.gender__option input:checked + span { background: var(--yellow); }
+.gender__option input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+.bio { position: relative; }
+.bio textarea.input { padding-bottom: 30px; }
+.bio__count {
+  align-self: flex-end;
+  margin: -30px 12px 8px 0;
+  position: relative;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.note {
+  margin: 8px 0 0;
+  padding: 10px 14px;
+  border: var(--border);
+  background: var(--yellow);
+  box-shadow: var(--shadow);
+  font-family: var(--font-hand);
+  font-size: 1.15rem;
+  line-height: 1.2;
+  transform: rotate(-1.2deg);
+}

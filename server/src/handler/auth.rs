@@ -56,19 +56,22 @@ pub async fn register(
         user.profile_pic,
         user.gender
     )
-    .await?;
+    .await
+    .inspect_err(|e| eprintln!("add_user: {e:?}"))?;
     let tokens=tokens::issue_tokens(
         user_row.id, 
         state.jwt.access_ttl, 
         &state.jwt.encoding_key
-    )?;
+    )
+    .inspect_err(|e| eprintln!("add_user: {e:?}"))?;
     let hashed=tokens::hash_token(&tokens.refresh_tokens);
     let _=add_token_info(
         &state.db, 
         &hashed, 
         state.jwt.refresh_ttl, 
         user_row.id
-    ).await?;
+    ).await
+    .inspect_err(|e| eprintln!("add_user: {e:?}"))?;
     Ok(
         Json(
         User { 

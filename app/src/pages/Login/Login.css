@@ -1,0 +1,26 @@
+.greeting {
+  display: flex;
+  flex-direction: column;
+  margin-top: 20px;
+  padding: 14px 16px;
+  border: var(--border);
+  background: var(--yellow);
+  box-shadow: var(--shadow);
+  font-size: 0.9rem;
+}
+
+.slogan {
+  margin: auto 0 0;
+  padding: 16px 18px;
+  border: var(--border);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  line-height: 1.2;
+  transform: rotate(-2deg);
+}
+
+
+.slogan { flex-shrink: 0; }
+.switch:has(+ .slogan) { margin-bottom: 32px; }
