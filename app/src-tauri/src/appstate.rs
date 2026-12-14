@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
-use tokio::sync::{mpsc, Notify, RwLock};
+use tokio::sync::{Notify, RwLock, mpsc};
 use uuid::Uuid;
 
 use crate::{config::Config, errors::AppResult};
@@ -12,6 +12,15 @@ use crate::{config::Config, errors::AppResult};
 pub struct Tokens {
     pub access_tokens: String,
     pub refresh_tokens: String,
+}
+
+#[derive(Clone,Serialize,Deserialize)]
+pub enum Auth{
+    LoggedIn,
+    LoggedOut,
+    OfflineLoggedIn,
+    OfflineLoggedOut,
+    Loading,
 }
 
 /// What `/login` returns.
@@ -36,6 +45,7 @@ pub struct AppState {
     pub config: Config,
     pub http: reqwest::Client,
     pub db: SqlitePool,
+    pub auth: RwLock<Auth>,
     /// `None` when logged out.
     pub session: RwLock<Option<Session>>,
     /// Signalled when the server rejects the session's token.
@@ -59,11 +69,12 @@ impl AppState {
             .max_connections(4)
             .connect_with(options)
             .await?;
-
+        let auth=Auth::Loading;
         Ok(Self {
             config,
             http,
             db,
+            auth: RwLock::new(auth),
             session: RwLock::new(None),
             session_expired: Notify::new(),
         })

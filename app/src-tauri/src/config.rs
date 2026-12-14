@@ -4,7 +4,7 @@ use url::Url;
 
 use crate::errors::{AppError, AppResult};
 
-const SERVER_URL: &str="http://192.168.1.40:3000";
+const SERVER_URL: &str = "http://192.168.1.40:8080";
 
 #[derive(Debug, Clone)]
 pub struct Config {

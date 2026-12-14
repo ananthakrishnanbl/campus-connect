@@ -72,7 +72,11 @@ pub struct AppError {
 
 impl AppError {
     pub fn new(code: ErrorCode, message: impl Into<String>) -> Self {
-        Self { code, message: message.into(), status: None }
+        Self {
+            code,
+            message: message.into(),
+            status: None,
+        }
     }
 
     /// Logs the technical detail and gives the frontend a generic message.
@@ -86,7 +90,11 @@ impl AppError {
     }
 
     pub fn secure_storage(detail: impl std::fmt::Display) -> Self {
-        Self::hidden(ErrorCode::SecureStorage, "could not access secure storage", detail)
+        Self::hidden(
+            ErrorCode::SecureStorage,
+            "could not access secure storage",
+            detail,
+        )
     }
 
     pub fn config(detail: impl std::fmt::Display) -> Self {
@@ -94,7 +102,11 @@ impl AppError {
     }
 
     pub fn internal(detail: impl std::fmt::Display) -> Self {
-        Self::hidden(ErrorCode::ClientInternal, "something went wrong in the app", detail)
+        Self::hidden(
+            ErrorCode::ClientInternal,
+            "something went wrong in the app",
+            detail,
+        )
     }
 
     /// The stored token is no longer usable: delete it and show the login screen.
@@ -131,7 +143,11 @@ impl AppError {
             500..=599 => (InternalError, "something went wrong on the server"),
             _ => (InvalidResponse, "unexpected response from the server"),
         };
-        Self { code, message: message.into(), status: Some(status) }
+        Self {
+            code,
+            message: message.into(),
+            status: Some(status),
+        }
     }
 }
 
@@ -185,7 +201,11 @@ impl From<sqlx::Error> for AppError {
     fn from(e: sqlx::Error) -> Self {
         match e {
             sqlx::Error::RowNotFound => Self::new(ErrorCode::NotFound, "not found"),
-            other => Self::hidden(ErrorCode::LocalDatabase, "could not access saved data", other),
+            other => Self::hidden(
+                ErrorCode::LocalDatabase,
+                "could not access saved data",
+                other,
+            ),
         }
     }
 }

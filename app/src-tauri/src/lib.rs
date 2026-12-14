@@ -1,22 +1,52 @@
-mod errors;
-mod config;
-mod appstate;
 mod api;
+mod appstate;
 mod commands;
+mod config;
+mod errors;
 
 use tauri::{Emitter, Manager};
+use tauri_plugin_keyring_store::KeyringExt;
+use uuid::Uuid;
 
-use crate::{appstate::AppState, config::Config};
+use crate::{
+    appstate::{AppState, Auth},
+    config::Config,
+};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_keyring_store::init())
         .setup(|app| {
             let app_data_dir = app.path().app_data_dir()?;
             let config = Config::load(app_data_dir)?;
-            // Starts logged out: `session` is `None` and no WebSocket is opened.
+            // Starts in `Auth::Loading` until the restore below finishes.
             let state = tauri::async_runtime::block_on(AppState::new(config))?;
             app.manage(state);
+
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                let state = handle.state::<AppState>();
+                let store = &handle.keyring().store;
+
+                let refresh_token = store.get_password("auth.refresh_token").ok().flatten();
+                let user_id = store
+                    .get_password("auth.user_id")
+                    .ok()
+                    .flatten()
+                    .and_then(|id| Uuid::parse_str(&id).ok());
+
+                match (refresh_token, user_id) {
+                    (Some(token), Some(id)) => {
+                        if let Err(error) =
+                            commands::auth::authenticate(&handle, &state, token, id).await
+                        {
+                            tracing::warn!(%error, "could not restore session");
+                        }
+                    }
+                    _ => *state.auth.write().await = Auth::LoggedOut,
+                }
+            });
 
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {

@@ -10,7 +10,7 @@ pub async fn get_token_info(
     token: &str
 ) -> AppResult<Option<UserTokenRow>>{
     let token_row=sqlx::query_as::<_,UserTokenRow>(
-        "Select * FROM  user_tokens where id=$1"
+        "Select * FROM  user_tokens where refresh_token=$1"
     )
     .bind(token)
     .fetch_optional(pool)
@@ -58,7 +58,7 @@ pub async fn cycle_token(
 
     let now:DateTime<Utc>=Utc::now();
     let token_info=sqlx::query_as::<_,UserTokenRow>(
-        "INSERT INTO users (refresh_token, user_id, expires_at, created_at)
+        "INSERT INTO user_tokens (refresh_token, user_id, expires_at, created_at)
          VALUES ($1, $2, $3, $4)
          RETURNING *",
     )

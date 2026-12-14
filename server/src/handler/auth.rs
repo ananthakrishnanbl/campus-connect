@@ -4,32 +4,20 @@ use axum::{
         Json
     }
 };
+use uuid::Uuid;
 use crate::{
-    appstate::AppState,
-    auth::{ password, tokens },
-    errors::{ AppError, AppResult },
-    db::{
-        users::{
+    appstate::AppState, auth::{ password, tokens }, db::{
+        user_tokens::{add_token_info, cycle_token}, users::{
             add_user,
             get_user_by_email,
             get_user_by_id,
             get_user_by_username,
-        },
-        user_tokens::{
-            add_token_info
         }
-    },
-    models::{
+    }, errors::{ AppError, AppResult }, extractor::AuthUser, models::{
         request::{
-            RegisterUser,
-            LoginType,
-            LoginUser
-        },
-        response::{
-            User
-        }
+            LoginType, LoginUser, RefreshRequest, RegisterUser
+        }, response::User
     },
-    extractor::AuthUser,
 };
 
 pub async fn register(
@@ -160,6 +148,34 @@ pub async fn me(State(state): State<AppState>,user: AuthUser) -> AppResult<Json<
         state.jwt.refresh_ttl, 
         user_row.id
     ).await?;
+    Ok(
+        Json(
+            User { 
+                id: user_row.id, 
+                username: user_row.username, 
+                profile_pic: user_row.profile_pic, 
+                tokens
+            }
+        )
+    )
+}
+
+pub async fn refresh(
+    State(state): State<AppState>, 
+    Json(req): Json<RefreshRequest>
+)->AppResult<Json<User>>{
+    let user_id=tokens::verify_refresh_token(&state.db,&req.refresh_token,req.user_id)
+    .await?;
+    let user_row=get_user_by_id(&state.db, user_id).await?
+        .ok_or(AppError::InvalidToken)?;
+    let tokens=tokens::issue_tokens(
+        user_row.id, 
+        state.jwt.access_ttl, 
+        &state.jwt.encoding_key
+    )?;
+    let hashed=tokens::hash_token(&tokens.refresh_tokens);
+    let old_token=tokens::hash_token(&req.refresh_token);
+    let _=cycle_token(&state.db, &old_token, &hashed, state.jwt.refresh_ttl);
     Ok(
         Json(
             User { 

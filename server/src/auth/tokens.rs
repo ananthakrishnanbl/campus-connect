@@ -73,7 +73,8 @@ pub async fn verify_refresh_token(
     token:&str,
     user_id: Uuid
 ) -> AppResult<Uuid>{
-    let token_info=get_token_info(pool, token).await?
+    let token=hash_token(token);
+    let token_info=get_token_info(pool, &token).await?
         .ok_or(AppError::InvalidToken)?;
     if token_info.user_id==user_id{
         Ok(user_id)

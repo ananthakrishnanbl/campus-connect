@@ -1,10 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { Navigate, Outlet } from "react-router-dom";
-import { parseError, requiresLogin } from "./errors.js";
+import { parseError } from "./errors.js";
+import SplashScreen from "./SplashScreen.jsx";
 
 const AuthContext = createContext(null);
 const CACHE_KEY = "cc.username";
+const MIN_SPLASH_MS = 900; // stops the splash from just flashing past
+const POLL_MS = 500;
 
 function readCache() {
   try {
@@ -27,6 +31,8 @@ export function AuthProvider({ children }) {
   const [status, setStatus] = useState("loading"); // loading | ready | failed
   const [user, setUser] = useState(null);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0); // bumped by "Try again"
+  const [splashDone, setSplashDone] = useState(false);
 
   const signIn = useCallback((info) => {
     writeCache(info.username);
@@ -41,48 +47,91 @@ export function AuthProvider({ children }) {
     setStatus("ready");
   }, []);
 
-  const check = useCallback(async () => {
-    setStatus("loading");
-    try {
-      const result = await invoke("is_authenticated");
-      if (result && typeof result === "object") {
-        signIn(result); // Option<UserInfo>
-      } else if (result === true) {
-        signIn({ username: readCache() ?? "" }); // also works if it returns a bool
-      } else {
-        endSession();
+  // Rust restores the session in the background. Listen for its events, and also
+  // ask for the current status in case an event fired before we were listening.
+  useEffect(() => {
+    let cancelled = false;
+    let settled = false; // true once we know whether the user is logged in
+    let timer;
+    let unlisteners = [];
+
+    const loggedIn = (info) => {
+      settled = true;
+      clearTimeout(timer);
+      signIn(info?.username ? info : { username: readCache() ?? "" });
+    };
+
+    const loggedOut = () => {
+      settled = true;
+      clearTimeout(timer);
+      endSession();
+    };
+
+    const fail = (e) => {
+      if (cancelled || settled) return;
+      setError(parseError(e).message);
+      setStatus("failed");
+    };
+
+    const poll = async () => {
+      try {
+        const result = await invoke("is_authenticated");
+        if (cancelled || settled) return;
+        if (result === "logged-in") loggedIn();
+        else if (result === "not-logged-in") loggedOut();
+        else timer = setTimeout(poll, POLL_MS); // "loading"
+      } catch (e) {
+        fail(e);
       }
-    } catch (e) {
-      const err = parseError(e);
-      if (requiresLogin(err)) {
-        endSession();
-      } else {
-        setError(err.message);
-        setStatus("failed");
+    };
+
+    const start = async () => {
+      setStatus("loading");
+      try {
+        const results = await Promise.allSettled([
+          listen("authenticated", (event) => loggedIn(event.payload)),
+          listen("not-authenticated", loggedOut),
+          listen("session-expired", loggedOut),
+        ]);
+        const registered = results.filter((r) => r.status === "fulfilled").map((r) => r.value);
+        if (cancelled) {
+          registered.forEach((unlisten) => unlisten());
+          return;
+        }
+        unlisteners = registered;
+        const rejected = results.find((r) => r.status === "rejected");
+        if (rejected) throw rejected.reason;
+        await poll();
+      } catch (e) {
+        fail(e);
       }
-    }
-  }, [signIn, endSession]);
+    };
+
+    start();
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      unlisteners.forEach((unlisten) => unlisten());
+    };
+  }, [attempt, signIn, endSession]);
 
   useEffect(() => {
-    check();
-  }, [check]);
+    const id = setTimeout(() => setSplashDone(true), MIN_SPLASH_MS);
+    return () => clearTimeout(id);
+  }, []);
 
-  if (status === "loading") {
-    return (
-      <main className="page page--center" aria-busy="true">
-        <div className="spinner" role="status" aria-label="Loading" />
-      </main>
-    );
-  }
+  const retry = () => {
+    setStatus("loading");
+    setAttempt((n) => n + 1);
+  };
 
   if (status === "failed") {
-    return (
-      <main className="page page--center">
-        <h1 className="title">Couldn't start</h1>
-        <p className="subtitle" role="alert">{error}</p>
-        <button className="btn btn--primary" onClick={check}>Try again</button>
-      </main>
-    );
+    return <SplashScreen error={error} onRetry={retry} />;
+  }
+
+  if (status === "loading" || !splashDone) {
+    return <SplashScreen />;
   }
 
   return (

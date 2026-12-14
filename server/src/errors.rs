@@ -247,7 +247,7 @@ impl From<tokio::task::JoinError> for AppError {
 
 // ---------- HTTP mapping ----------
 
-#[derive(Serialize)]
+#[derive(Serialize,Debug)]
 struct ErrorBody {
     code: &'static str,
     message: String,
@@ -335,6 +335,7 @@ impl IntoResponse for AppError {
             code: self.code(),
             message: self.public_message(),
         };
+        println!("{:#?}",body);
         let mut response = (status, Json(body)).into_response();
 
         if status == StatusCode::UNAUTHORIZED

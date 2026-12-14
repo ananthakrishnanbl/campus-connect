@@ -1,50 +1,80 @@
 use serde::Serialize;
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
+use tauri_plugin_keyring_store::KeyringExt;
+use uuid::Uuid;
 
 use crate::{
-    api::auth, appstate::{AppState, Session}, errors::AppResult,
+    api::auth,
+    appstate::{AppState, Auth, Session, User},
+    errors::AppResult,
 };
 
-#[derive(Serialize)]
-pub struct UserInfo{
+const REFRESH_TOKEN_KEY: &str = "auth.refresh_token";
+const USER_ID_KEY: &str = "auth.user_id";
+
+#[derive(Clone,Serialize)]
+pub struct UserInfo {
     username: String,
-    profile_pic: Option<String>
+    profile_pic: Option<String>,
+}
+
+async fn start_session(app: &AppHandle, state: &AppState, user: User) -> UserInfo {
+    let store = &app.keyring().store;
+
+    for (key, value) in [
+        (REFRESH_TOKEN_KEY, user.tokens.refresh_tokens.to_string()),
+        (USER_ID_KEY, user.id.to_string()),
+    ] {
+        match store.set_password(key, &value) {
+            Err(error) => {
+                eprintln!("[ERROR] {}: keyring write failed: {:?}", key, error);
+            }
+            Ok(()) => match store.get_password(key) {
+                Ok(Some(saved)) if saved == value => {
+                    println!("[INFO] {}: saved and read back", key);
+                }
+                result => {
+                    eprintln!(
+                        "[ERROR] {}: written but could not be read back: {:?}",
+                        key, result
+                    );
+                }
+            },
+        }
+    }
+
+    let info = UserInfo {
+        username: user.username.clone(),
+        profile_pic: user.profile_pic.clone(),
+    };
+
+    *state.session.write().await = Some(Session { user, ws_tx: None });
+    *state.auth.write().await = Auth::LoggedIn;
+
+    info
 }
 
 #[tauri::command]
 pub async fn login(
-    state: State<'_,AppState>, 
+    app: AppHandle,
+    state: State<'_, AppState>,
     username: Option<String>,
     email: Option<String>,
-    password: String
-)->AppResult<UserInfo>{
-    let request=auth::LoginRequest{
+    password: String,
+) -> AppResult<UserInfo> {
+    let request = auth::LoginRequest {
         username,
         email,
-        password
+        password,
     };
-    let userinfo=auth::login(
-        &state.config.http_url,
-        &state.http,
-        &request
-    ).await?;
-    let info=UserInfo{
-        username: userinfo.username.clone(),
-        profile_pic: userinfo.profile_pic.clone()
-    };
-    let session=Session{
-        user: userinfo,
-        ws_tx: None
-    };
-    *state.session.write().await = Some(session);
-    Ok(
-        info
-    )
+    let user = auth::login(&state.config.http_url, &state.http, &request).await?;
+    Ok(start_session(&app, &state, user).await)
 }
 
 #[tauri::command]
 pub async fn register(
-    state: State<'_,AppState>, 
+    app: AppHandle,
+    state: State<'_, AppState>,
     username: String,
     name: String,
     email: String,
@@ -52,41 +82,66 @@ pub async fn register(
     bio: Option<String>,
     profile_pic: Option<String>,
     gender: Option<String>,
-)->AppResult<UserInfo>{
-    let request=auth::RegisterRequest{
+) -> AppResult<UserInfo> {
+    let request = auth::RegisterRequest {
         username,
         name,
         email,
         password,
         bio,
         profile_pic,
-        gender
+        gender,
     };
-    let userinfo=auth::register(
-        &state.config.http_url,
-        &state.http,
-        &request
-    ).await?;
-    let info=UserInfo{
-        username: userinfo.username.clone(),
-        profile_pic: userinfo.profile_pic.clone()
-    };
-    let session=Session{
-        user: userinfo,
-        ws_tx: None
-    };
-    *state.session.write().await = Some(session);
-    Ok(
-        info
-    )
+    let user = auth::register(&state.config.http_url, &state.http, &request).await?;
+    Ok(start_session(&app, &state, user).await)
 }
 
 #[tauri::command]
-pub async fn is_authenticated(state: State<'_, AppState>) -> AppResult<Option<UserInfo>> {
-    let guard = state.session.read().await;
+pub async fn is_authenticated(state: State<'_, AppState>) -> AppResult<&'static str> {
+    let status = match *state.auth.read().await {
+        Auth::Loading => "loading",
+        Auth::LoggedIn | Auth::OfflineLoggedIn => "logged-in",
+        Auth::LoggedOut | Auth::OfflineLoggedOut => "not-logged-in",
+    };
+    Ok(status)
+}
 
-    Ok(guard.as_ref().map(|session| UserInfo {
-        username: session.user.username.clone(),
-        profile_pic: session.user.profile_pic.clone(),
-    }))
+pub async fn authenticate(
+    app: &AppHandle,
+    state: &AppState,
+    refresh_token: String,
+    user_id: Uuid,
+) -> AppResult<()> {
+    let request = auth::RefreshRequest {
+        refresh_token,
+        user_id,
+    };
+
+    match auth::refresh(&state.config.http_url, &state.http, &request).await {
+        Ok(user) => {
+            let info=start_session(app, state, user).await;
+            let _=app.emit("authenticated", info)?;
+            Ok(())
+        }
+        Err(error) => {
+            let requires_login = error.requires_login();
+            tracing::error!(?error, requires_login, "refresh failed");
+
+            let status = if requires_login {
+                tracing::warn!("server rejected the token, deleting saved credentials");
+                let store = &app.keyring().store;
+                for key in [REFRESH_TOKEN_KEY, USER_ID_KEY] {
+                    if let Err(e) = store.delete(key) {
+                        eprintln!("[ERROR] {}: keyring delete failed: {:?}", key, error);
+                    }
+                }
+                Auth::LoggedOut
+            } else {
+                Auth::OfflineLoggedOut // keep the token for next time
+            };
+            *state.auth.write().await = status; // set the state before telling the UI
+            let _ = app.emit("not-authenticated", &*state.auth.read().await)?;
+            Err(error)
+        }
+    }
 }

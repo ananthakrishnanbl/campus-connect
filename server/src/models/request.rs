@@ -1,5 +1,6 @@
 use serde::Deserialize;
 use sqlx::PgPool;
+use uuid::Uuid;
 use crate::errors::{ AppError, AppResult };
 use crate::db::users::{ username_taken, email_exists };
 
@@ -77,4 +78,10 @@ impl LoginUser{
             (None, Some(email))=>Ok(LoginType::Email(email.to_string()))
         }
     }
+}
+
+#[derive(Deserialize)]
+pub struct RefreshRequest{
+    pub refresh_token: String,
+    pub user_id: Uuid,
 }
