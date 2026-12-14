@@ -4,7 +4,6 @@ use axum::{
         Json
     }
 };
-use uuid::Uuid;
 use crate::{
     appstate::AppState, auth::{ password, tokens }, db::{
         user_tokens::{add_token_info, cycle_token}, users::{

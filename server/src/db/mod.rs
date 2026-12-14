@@ -1,6 +1,7 @@
 pub mod rows;
 pub mod users;
 pub mod user_tokens;
+pub mod friends;
 
 use sqlx::postgres::{PgPoolOptions,PgPool};
 use crate::errors::{AppResult,AppError};

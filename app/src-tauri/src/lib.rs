@@ -63,7 +63,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::auth::is_authenticated,
             commands::auth::login,
-            commands::auth::register
+            commands::auth::register,
+            commands::users::search_user,
+            commands::friends::recieved_friend_requests
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

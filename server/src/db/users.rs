@@ -1,6 +1,9 @@
 use sqlx::postgres::PgPool;
 use uuid::Uuid;
-use super::rows::UserRow;
+use super::rows::{
+    UserRow,
+    UserSearchRow
+};
 use super::AppResult;
 
 pub async fn get_user_by_id(
@@ -94,3 +97,82 @@ pub async fn add_user(
     .await?;
     Ok(user)
 } 
+
+
+fn escape_like(s: &str) -> String {
+    s.replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_")
+}
+
+
+pub async fn search(
+    pool: &PgPool,
+    pattern: &str,
+    me: Uuid,
+    from: i64,
+    to: i64
+) -> AppResult<Vec<UserSearchRow>> {
+    let pattern=pattern.trim();
+    let from=from.max(0);
+    let limit = to.saturating_sub(from).clamp(0, 50);
+    if pattern.is_empty() || limit == 0 {
+        return Ok(Vec::new());
+    }
+    let pattern = format!("%{}%", escape_like(pattern));
+    let result=sqlx::query_as::<_, UserSearchRow>(
+        r#"
+        SELECT
+            s.username,
+            s.name,
+            s.profile_pic,
+            CASE s.rank
+                WHEN 0 THEN 'friend'
+                WHEN 1 THEN 'request_sent'
+                WHEN 2 THEN 'request_received'
+                ELSE 'unknown'
+            END AS relationship
+        FROM (
+            SELECT
+                u.username,
+                u.name,
+                u.profile_pic,
+                CASE
+                    WHEN EXISTS (
+                        SELECT 1 FROM friends f
+                        WHERE (f.user_id = $1 AND f.friend_id = u.id)
+                           OR (f.user_id = u.id AND f.friend_id = $1)
+                    ) THEN 0
+                    WHEN EXISTS (
+                        SELECT 1 FROM friend_requests r
+                        WHERE r.sender_id = $1 AND r.receiver_id = u.id
+                          AND r.status = 'pending'
+                    ) THEN 1
+                    WHEN EXISTS (
+                        SELECT 1 FROM friend_requests r
+                        WHERE r.sender_id = u.id AND r.receiver_id = $1
+                          AND r.status = 'pending'
+                    ) THEN 2
+                    ELSE 3
+                END AS rank
+            FROM users u
+            WHERE u.id <> $1
+              AND (u.username ILIKE $2 OR u.name ILIKE $2)
+              AND NOT EXISTS (
+                    SELECT 1 FROM blocked b
+                    WHERE (b.blocker_id = $1 AND b.blocked_id = u.id)
+                       OR (b.blocker_id = u.id AND b.blocked_id = $1)
+              )
+        ) s
+        ORDER BY s.rank, s.username
+        LIMIT $3 OFFSET $4
+        "#,
+    )
+    .bind(me)        // $1
+    .bind(pattern)   // $2
+    .bind(limit)     // $3
+    .bind(from)      // $4
+    .fetch_all(pool)
+    .await?;
+    Ok(result)
+}

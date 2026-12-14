@@ -131,7 +131,7 @@ pub async fn authenticate(
                 tracing::warn!("server rejected the token, deleting saved credentials");
                 let store = &app.keyring().store;
                 for key in [REFRESH_TOKEN_KEY, USER_ID_KEY] {
-                    if let Err(e) = store.delete(key) {
+                    if let Err(_) = store.delete(key) {
                         eprintln!("[ERROR] {}: keyring delete failed: {:?}", key, error);
                     }
                 }

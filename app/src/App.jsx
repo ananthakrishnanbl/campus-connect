@@ -12,6 +12,11 @@ import Welcome from "./pages/Welcome/Welcome.jsx";
 import CreateAccount from "./pages/CreateAccount/CreateAccount.jsx";
 import Login from "./pages/Login/Login.jsx";
 import Dashboard from "./pages/Dashboard/Dashboard.jsx";
+import Nearby from "./pages/Nearby/Nearby.jsx";
+import Messages from "./pages/Messages/Messages.jsx";
+import Search from "./pages/Search/Search.jsx";
+import Profile from "./pages/Profile/Profile.jsx";
+import Notifications from "./pages/Notifications/Notifications.jsx";
 
 export default function App() {
   return (
@@ -27,7 +32,17 @@ export default function App() {
 
           {/* Only for logged-in users. Add new protected pages inside this block. */}
           <Route element={<RequireAuth />}>
-            <Route path="/dashboard" element={<Dashboard />} />
+            {/* Dashboard is the shell with the bottom bar; tabs render inside it. */}
+            <Route path="/dashboard" element={<Dashboard />}>
+              <Route index element={<Navigate to="nearby" replace />} />
+              <Route path="nearby" element={<Nearby />} />
+              <Route path="messages" element={<Messages />} />
+              <Route path="search" element={<Search />} />
+              <Route path="profile" element={<Profile />} />
+            </Route>
+
+            {/* Full-screen pages (no bottom bar) */}
+            <Route path="/notifications" element={<Notifications />} />
           </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,3 +1,4 @@
+use serde::Serialize;
 use uuid::Uuid;
 use chrono::{DateTime,Utc};
 
@@ -21,5 +22,20 @@ pub struct UserTokenRow{
     pub created_at: DateTime<Utc>
 }
 
+#[derive(sqlx::FromRow,Serialize)]
+pub struct UserSearchRow{
+    pub username: String,
+    pub name: String,
+    pub profile_pic: Option<String>,
+    pub relationship: String,
+}
+
+#[derive(sqlx::FromRow,Serialize)]
+pub struct PendingRequestRow {
+    pub sender_id: uuid::Uuid,
+    pub username: String,
+    pub name: String,
+    pub profile_pic: Option<String>,
+}
 
 

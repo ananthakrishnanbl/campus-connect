@@ -1,0 +1,16 @@
+.avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border: var(--border);
+  border-radius: 50%;
+  object-fit: cover;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+}
+.avatar--yellow { background: var(--yellow); }
+.avatar--coral { background: var(--coral); }
+.avatar--mint { background: var(--mint); }
+.avatar--card { background: var(--card); }
