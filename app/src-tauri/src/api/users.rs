@@ -1,9 +1,11 @@
 use serde::{Deserialize,Serialize};
 use reqwest::Client;
+use uuid::Uuid;
 use crate::errors::AppResult;
 
 #[derive(Deserialize,Serialize)]
 pub struct UserSearchResult{
+    pub id: Uuid,
     pub username: String,
     pub name: String,
     pub profile_pic: Option<String>,

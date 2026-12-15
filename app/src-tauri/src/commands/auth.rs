@@ -4,6 +4,7 @@ use tauri_plugin_keyring_store::KeyringExt;
 use uuid::Uuid;
 
 use crate::{
+    websocket,
     api::auth,
     appstate::{AppState, Auth, Session, User},
     errors::AppResult,
@@ -48,8 +49,20 @@ async fn start_session(app: &AppHandle, state: &AppState, user: User) -> UserInf
         profile_pic: user.profile_pic.clone(),
     };
 
+    let token=user.tokens.access_tokens.clone();
+    let url=state.config.http_url.replacen("http", "ws", 1) + "/ws";
+
+
     *state.session.write().await = Some(Session { user, ws_tx: None });
     *state.auth.write().await = Auth::LoggedIn;
+
+    let app=app.clone();
+
+    tauri::async_runtime::spawn(async move {
+        if let Err(e) = websocket::ws_connect(&app, &url, &token).await {
+            eprintln!("[ERROR] ws ended with error: {e:?}");
+        }
+    });
 
     info
 }

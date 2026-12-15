@@ -1,6 +1,17 @@
-use axum::{Json, extract::{Query, State}};
+use axum::{Json, extract::{Path, Query, State, ws::Message}};
 use serde::Deserialize;
-use crate::{appstate::AppState, db::{friends, rows::PendingRequestRow}, errors::AppResult, extractor::AuthUser};
+use uuid::Uuid;
+use crate::{
+    websocket,
+    appstate::AppState, db::{
+        friends, rows::PendingRequestRow
+    }, 
+    errors::AppResult, 
+    extractor::AuthUser,
+    models::response::{
+        RequestAccept, RequestDeclined, RequestSent
+    },
+};
 
 #[derive(Deserialize)]
 pub struct FriendRequestParams{
@@ -18,4 +29,60 @@ pub async fn friend_requests(
             friends::pending_requests(&state.db, user.id, params.from, params.to).await?
         )
     )
+}
+
+pub async fn send_friend_request(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(friend_id): Path<Uuid>
+) -> AppResult<Json<RequestSent>>{
+    let request=friends::send_request(&state.db, 
+        user.id, 
+        friend_id).await?;
+    
+    let sent=RequestSent{
+        sender_id: request.sender_id,
+        receiver_id: request.reciever_id,
+        status: request.status.clone()
+    };
+    let event=websocket::events::WebSocketEvent::FreindReques { 
+        sender_id: request.sender_id, 
+        username: request.sender_username, 
+        name: request.sender_name, 
+        profile_pic: request.sender_profile_pic 
+    };
+    websocket::push(&state, request.reciever_id, event).await;
+    Ok(Json(sent))
+}
+
+pub async fn accept_friend_request(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(sender_id): Path<Uuid>,
+) -> AppResult<Json<RequestAccept>> {
+    let f = friends::accept_request(&state.db, user.id, sender_id).await?;
+    let event=websocket::events::WebSocketEvent::AcceptedFriendRequest { 
+        friend_id: f.acceptor_id, 
+        username: f.acceptor_username.clone(), 
+        name: f.acceptor_name.clone(), 
+        profile_pic: f.acceptor_profile_pic.clone(), 
+        friends_count: friends::friend_count(&state.db, f.sender_id).await?
+    };
+    websocket::push(&state, f.sender_id, event).await;
+    Ok(Json(RequestAccept {
+        friend_id: f.sender_id,
+        status: f.status,
+        name: f.sender_name,
+        username: f.sender_username,
+        profile_pic: f.sender_profile_pic,
+    }))
+}
+
+pub async fn decline_friend_request(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(sender_id): Path<Uuid>,
+) -> AppResult<Json<RequestDeclined>> {
+    let (sender_id, status) = friends::decline_request(&state.db, user.id, sender_id).await?;
+    Ok(Json(RequestDeclined { sender_id, status }))
 }

@@ -20,7 +20,10 @@ pub fn router(state: AppState) -> Router{
     .route("/refresh", post(auth::refresh))
     .route("/search",get(users::search))
     .route("/friendrequests", get(friends::friend_requests))
+    .route("/friendrequests/{id}/send", post(friends::send_friend_request))
+    .route("/friendrequests/{id}/accept", post(friends::accept_friend_request))
+    .route("/friendrequests/{id}/decline", post(friends::decline_friend_request))
     .route("/profile/me",get(profile::me))
-    .route("/profile/{username}",get(profile::profile))
+    .route("/profile/{userid}",get(profile::profile))
     .with_state(state)
 }

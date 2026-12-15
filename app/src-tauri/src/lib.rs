@@ -3,6 +3,7 @@ mod appstate;
 mod commands;
 mod config;
 mod errors;
+mod websocket;
 
 use tauri::{Emitter, Manager};
 use tauri_plugin_keyring_store::KeyringExt;
@@ -65,7 +66,10 @@ pub fn run() {
             commands::auth::login,
             commands::auth::register,
             commands::users::search_user,
-            commands::friends::recieved_friend_requests
+            commands::friends::recieved_friend_requests,
+            commands::friends::accept_friend_request,
+            commands::friends::decline_friend_request,
+            commands::friends::send_friend_request
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -1,0 +1,60 @@
+.people { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+
+.person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: var(--border);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.person__text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.person__text strong, .person__text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person__text span { color: var(--muted); font-size: 0.8rem; }
+.person__actions { display: flex; flex-shrink: 0; gap: 6px; }
+.person__error { flex-basis: 100%; margin: 0; color: var(--error); font-size: 0.8rem; font-weight: 700; }
+.person mark { background: var(--yellow); color: inherit; }
+
+/* Buttons on their own full-width line (Notifications) */
+.person--wide .person__actions { flex-basis: 100%; }
+.person--wide .chip { flex: 1; justify-content: center; min-height: 42px; }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 10px;
+  border: var(--border);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chip--coral { background: var(--coral); }
+.chip--yellow { background: var(--yellow); }
+.chip--dashed { border-style: dashed; color: var(--muted); cursor: default; }
+.chip:disabled { opacity: 0.55; cursor: default; }
+
+/* Keeps names readable next to two buttons on narrow phones */
+@media (max-width: 380px) {
+  .person__actions .chip { padding: 0 7px; font-size: 0.75rem; }
+}
+
+.link {
+  display: block;
+  min-height: 44px;
+  margin: 12px auto 0;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.empty { margin: 16px 0 0; color: var(--muted); text-align: center; }
+.spinner--center { margin: 20px auto 0; }

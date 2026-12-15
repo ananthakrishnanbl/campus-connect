@@ -1,15 +1,22 @@
+pub mod events;
+
 use std::{sync::{Arc}, time::Duration};
 use axum::extract::ws::{Message, WebSocket};
 use futures_util::{SinkExt, StreamExt};
 use dashmap::DashMap;
 use uuid::Uuid;
 use tokio::sync::mpsc;
+use events::WebSocketEvent;
+
+use crate::appstate::AppState;
+
 
 pub async fn handle_ws(
     socket: WebSocket,
     user_id: Uuid,
     clients: Arc<DashMap<Uuid,mpsc::Sender<Message>>>,
 )->(){
+    println!("{user_id}");
     let (mut sink, mut stream)=socket.split();
     let (tx, mut rx)=mpsc::channel::<Message>(64);
     clients.insert(user_id, tx.clone());
@@ -62,4 +69,17 @@ pub async fn handle_ws(
 
 async fn handle_text(_: &Arc<DashMap<Uuid,mpsc::Sender<Message>>>, _: Uuid, _: &str) {
     //nothing
+}
+
+
+pub async fn push(state: &AppState, to: Uuid, event: WebSocketEvent) {
+    let Ok(json) = serde_json::to_string(&event) else { return };
+
+    // Clone the sender; the temporary Ref (and its shard lock) is dropped at the end of this statement.
+    let tx = state.clients.get(&to).map(|entry| entry.value().clone());
+
+    if let Some(tx) = tx {
+        // try_send never waits: if the user's queue is full, drop the push.
+        let _ = tx.try_send(Message::Text(json.into()));
+    }
 }

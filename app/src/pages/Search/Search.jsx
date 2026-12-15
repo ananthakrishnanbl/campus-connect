@@ -1,46 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { invoke } from "@tauri-apps/api/core";
-import { useAuth } from "../../auth.jsx";
-import { parseError, requiresLogin } from "../../errors.js";
+import { useHandleError } from "../../useHandleError.js";
 import { Alert } from "../../components/Form.jsx";
-import Avatar from "../../components/Avatar.jsx";
+import Person from "../../components/Person.jsx";
+import FriendRequestItem from "../../components/FriendRequestItem.jsx";
 import "./Search.css";
 
 const PAGE_SIZE = 10;
 const REQUEST_PREVIEW = 3;
 const DEBOUNCE_MS = 350;
 
-// Turns an invoke() rejection into a message; a dead token ends the session.
-function useErrorMessage() {
-  const { endSession } = useAuth();
-  return useCallback(
-    (e) => {
-      const err = parseError(e);
-      if (requiresLogin(err)) endSession();
-      return err.message;
-    },
-    [endSession],
-  );
-}
-
-function Person({ name, detail, picture, children }) {
-  return (
-    <li className="person">
-      <Avatar name={typeof name === "string" ? name : detail} src={picture} />
-      <div className="person__text">
-        <strong>{name}</strong>
-        <span>{detail}</span>
-      </div>
-      <div className="person__actions">{children}</div>
-    </li>
-  );
-}
-
 /* ---------- Friend requests (last three) ---------- */
 
 function FriendRequests() {
-  const toMessage = useErrorMessage();
+  const handle = useHandleError();
   const [requests, setRequests] = useState([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -50,14 +24,13 @@ function FriendRequests() {
     setError("");
     try {
       // The spelling "recieved" matches the Rust command name.
-      // The server is expected to return the newest requests first.
       const list = await invoke("recieved_friend_requests", { from: 0, to: REQUEST_PREVIEW });
       setRequests(list.slice(0, REQUEST_PREVIEW));
     } catch (e) {
-      setError(toMessage(e));
+      setError(handle(e).message);
     }
     setLoading(false);
-  }, [toMessage]);
+  }, [handle]);
 
   useEffect(() => {
     load();
@@ -66,7 +39,9 @@ function FriendRequests() {
   return (
     <section>
       <h2 className="section-title">Friend requests</h2>
-      {loading && <div className="spinner spinner--center" role="status" aria-label="Loading requests" />}
+      {loading && requests.length === 0 && (
+        <div className="spinner spinner--center" role="status" aria-label="Loading requests" />
+      )}
       {error && (
         <>
           <Alert message={error} />
@@ -77,18 +52,14 @@ function FriendRequests() {
 
       <ul className="people">
         {requests.map((r) => (
-          <Person key={r.sender_id} name={r.name} detail={`@${r.username}`} picture={r.profile_pic}>
-            {/*
-              PLACEHOLDER: needs a command such as
-                respond_to_request(sender_id: Uuid, accept: bool)
-              On click: invoke("respond_to_request", { senderId: r.sender_id, accept: true }),
-              disable both buttons while it runs, then call load() again.
-            */}
-            <button type="button" className="chip chip--coral" disabled>Accept</button>
-            <button type="button" className="chip" disabled>Decline</button>
-          </Person>
+          // After accepting or declining, fetch again so the next request moves up.
+          <FriendRequestItem key={r.sender_id} request={r} onResolved={load} />
         ))}
       </ul>
+
+      {requests.length >= REQUEST_PREVIEW && (
+        <Link to="/notifications" className="link">See all requests</Link>
+      )}
     </section>
   );
 }
@@ -108,25 +79,66 @@ function Highlight({ text, term }) {
   );
 }
 
-function Relationship({ value }) {
-  // Match these to the strings the server sends.
-  const key = value.toLowerCase().replace(/[^a-z]/g, "");
-  if (["friend", "friends", "accepted"].includes(key))
-    return <span className="chip chip--yellow">✓ Friends</span>;
-  if (["requestsent", "requested", "sent", "pending", "pendingsent"].includes(key))
-    return <span className="chip chip--dashed">Requested</span>;
-  if (["requestreceived", "received", "pendingreceived"].includes(key))
-    return <span className="chip chip--dashed">Wants to add you</span>;
-  if (["self", "you"].includes(key)) return <span className="chip chip--dashed">You</span>;
-  /*
-    PLACEHOLDER: needs a command such as send_friend_request(username: String)
-    On click: invoke it, then change this result's relationship to "request_sent".
-  */
-  return <button type="button" className="chip chip--coral" disabled>Add</button>;
+function ResultRow({ user, term, onRelationship }) {
+  const handle = useHandleError();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  // UserSearchResult needs an `id` field for this to work (see the notes).
+  const id = user.id ?? user.user_id;
+
+  async function add() {
+    if (busy || !id) return;
+    setBusy(true);
+    setError("");
+    try {
+      await invoke("send_friend_request", { friendId: id });
+      onRelationship(user.username, "request_sent");
+    } catch (e) {
+      const err = handle(e);
+      if (err.code === "friend_request_exists") onRelationship(user.username, "request_sent");
+      else if (err.code === "already_friends") onRelationship(user.username, "friend");
+      else setError(err.message);
+    }
+    setBusy(false);
+  }
+
+  let action;
+  switch (user.relationship) {
+    case "friend":
+      action = <span className="chip chip--yellow">✓ Friends</span>;
+      break;
+    case "request_sent":
+      action = <span className="chip chip--dashed">Requested</span>;
+      break;
+    case "request_received":
+      // They already asked you. Accepting needs their id; a later improvement could
+      // call accept_friend_request here instead of just showing a label.
+      action = <span className="chip chip--dashed">Wants to add you</span>;
+      break;
+    default:
+      action = (
+        <button type="button" className="chip chip--coral" disabled={busy || !id} onClick={add}>
+          {busy ? "…" : "Add"}
+        </button>
+      );
+  }
+
+  return (
+    <Person
+      name={<Highlight text={user.name} term={term} />}
+      avatarName={user.name}
+      picture={user.profile_pic}
+      detail={<>@<Highlight text={user.username} term={term} /></>}
+      error={error}
+    >
+      {action}
+    </Person>
+  );
 }
 
 function SearchResults({ term }) {
-  const toMessage = useErrorMessage();
+  const handle = useHandleError();
   const [state, setState] = useState({ results: [], from: 0, hasMore: false });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -154,12 +166,12 @@ function SearchResults({ term }) {
         });
       } catch (e) {
         if (!active.current) return;
-        setError(toMessage(e));
+        setError(handle(e).message);
       }
       busy.current = false;
       setLoading(false);
     },
-    [term, toMessage],
+    [term, handle],
   );
 
   useEffect(() => {
@@ -172,6 +184,13 @@ function SearchResults({ term }) {
       clearTimeout(timer);
     };
   }, [load]);
+
+  const setRelationship = useCallback((username, relationship) => {
+    setState((s) => ({
+      ...s,
+      results: s.results.map((u) => (u.username === username ? { ...u, relationship } : u)),
+    }));
+  }, []);
 
   const { results, from, hasMore } = state;
 
@@ -186,14 +205,7 @@ function SearchResults({ term }) {
 
       <ul className="people">
         {results.map((u) => (
-          <Person
-            key={u.username}
-            name={u.name}
-            picture={u.profile_pic}
-            detail={<>@<Highlight text={u.username} term={term} /></>}
-          >
-            <Relationship value={u.relationship} />
-          </Person>
+          <ResultRow key={u.username} user={u} term={term} onRelationship={setRelationship} />
         ))}
       </ul>
 

@@ -24,6 +24,7 @@ pub struct UserTokenRow{
 
 #[derive(sqlx::FromRow,Serialize)]
 pub struct UserSearchRow{
+    pub id: Uuid,
     pub username: String,
     pub name: String,
     pub profile_pic: Option<String>,
@@ -37,5 +38,30 @@ pub struct PendingRequestRow {
     pub name: String,
     pub profile_pic: Option<String>,
 }
+
+#[derive(sqlx::FromRow)]
+pub struct FriendRequest{
+    pub sender_id: Uuid,
+    pub reciever_id: Uuid,
+    pub status: String,
+    pub sender_name: String,
+    pub sender_username: String,
+    pub sender_profile_pic: Option<String>
+}
+
+#[derive(sqlx::FromRow)]
+pub struct AcceptedRequestRow {
+    pub status: String,
+    pub just_accepted: bool,
+    pub sender_id: Uuid,
+    pub sender_name: String,
+    pub sender_username: String,
+    pub sender_profile_pic: Option<String>,
+    pub acceptor_id: Uuid,
+    pub acceptor_name: String,
+    pub acceptor_username: String,
+    pub acceptor_profile_pic: Option<String>,
+}
+
 
 

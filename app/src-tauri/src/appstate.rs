@@ -3,6 +3,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
 use tokio::sync::{Notify, RwLock, mpsc};
+use tokio_tungstenite::tungstenite::Message;
 use uuid::Uuid;
 
 use crate::{config::Config, errors::AppResult};
@@ -38,7 +39,7 @@ pub struct User {
 pub struct Session {
     pub user: User,
     /// `None` until the WebSocket is connected.
-    pub ws_tx: Option<mpsc::Sender<String>>,
+    pub ws_tx: Option<mpsc::Sender<Message>>,
 }
 
 pub struct AppState {
