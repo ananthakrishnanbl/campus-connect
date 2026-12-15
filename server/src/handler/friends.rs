@@ -1,4 +1,4 @@
-use axum::{Json, extract::{Path, Query, State, ws::Message}};
+use axum::{Json, extract::{Path, Query, State}};
 use serde::Deserialize;
 use uuid::Uuid;
 use crate::{
@@ -45,7 +45,7 @@ pub async fn send_friend_request(
         receiver_id: request.reciever_id,
         status: request.status.clone()
     };
-    let event=websocket::events::WebSocketEvent::FreindReques { 
+    let event=websocket::events::WebSocketEvent::FriendRequest { 
         sender_id: request.sender_id, 
         username: request.sender_username, 
         name: request.sender_name, 

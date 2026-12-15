@@ -16,7 +16,6 @@ pub async fn handle_ws(
     user_id: Uuid,
     clients: Arc<DashMap<Uuid,mpsc::Sender<Message>>>,
 )->(){
-    println!("{user_id}");
     let (mut sink, mut stream)=socket.split();
     let (tx, mut rx)=mpsc::channel::<Message>(64);
     clients.insert(user_id, tx.clone());
