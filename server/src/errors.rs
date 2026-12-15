@@ -324,6 +324,7 @@ impl AppError {
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
+        println!("{:#?}",self);
         let status = self.status();
         if status.is_server_error() {
             tracing::error!(error = %self, code = self.code(), "request failed");
@@ -335,7 +336,6 @@ impl IntoResponse for AppError {
             code: self.code(),
             message: self.public_message(),
         };
-        println!("{:#?}",body);
         let mut response = (status, Json(body)).into_response();
 
         if status == StatusCode::UNAUTHORIZED

@@ -174,7 +174,7 @@ pub async fn refresh(
     )?;
     let hashed=tokens::hash_token(&tokens.refresh_tokens);
     let old_token=tokens::hash_token(&req.refresh_token);
-    let _=cycle_token(&state.db, &old_token, &hashed, state.jwt.refresh_ttl);
+    let _=cycle_token(&state.db, &old_token, &hashed, state.jwt.refresh_ttl).await?;
     Ok(
         Json(
             User { 

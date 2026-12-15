@@ -57,6 +57,7 @@ pub async fn cycle_token(
     .ok_or(AppError::InvalidToken)?;
 
     let now:DateTime<Utc>=Utc::now();
+    let exp=now+exp;
     let token_info=sqlx::query_as::<_,UserTokenRow>(
         "INSERT INTO user_tokens (refresh_token, user_id, expires_at, created_at)
          VALUES ($1, $2, $3, $4)
