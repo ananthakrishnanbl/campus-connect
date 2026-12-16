@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Serialize,Deserialize};
 use uuid::Uuid;
 use chrono::{DateTime,Utc};
 
@@ -52,7 +52,6 @@ pub struct FriendRequest{
 #[derive(sqlx::FromRow)]
 pub struct AcceptedRequestRow {
     pub status: String,
-    pub just_accepted: bool,
     pub sender_id: Uuid,
     pub sender_name: String,
     pub sender_username: String,
@@ -63,5 +62,31 @@ pub struct AcceptedRequestRow {
     pub acceptor_profile_pic: Option<String>,
 }
 
+#[derive(sqlx::FromRow,Serialize,Deserialize,Clone)]
+pub struct Chat {
+    pub id: Uuid,
+    pub seq: i64,
+    pub conversation_id: Uuid,
+    pub sender_id: Uuid,
+    pub body: String,
+    pub status: String,
+    pub created_at: DateTime<Utc>,
+    pub delivered_at: Option<DateTime<Utc>>,
+    pub read_at: Option<DateTime<Utc>>,
+}
 
 
+#[derive(sqlx::FromRow,Serialize)]
+pub struct FriendInfo {
+    pub friend_id: Uuid,
+    pub username: String,
+    pub name: String,
+    pub profile_pic: Option<String>,
+}
+
+#[derive(sqlx::FromRow)]
+pub struct Conversation {
+    pub conversation_id: Uuid,
+    pub user_id: Uuid,
+    pub peer_id: Uuid,
+}

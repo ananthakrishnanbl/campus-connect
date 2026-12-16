@@ -85,3 +85,8 @@ pub struct RefreshRequest{
     pub refresh_token: String,
     pub user_id: Uuid,
 }
+
+#[derive(Deserialize)]
+pub struct SyncRequest{
+    pub sync_seq: i64
+}

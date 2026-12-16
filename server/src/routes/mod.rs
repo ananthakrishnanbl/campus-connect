@@ -2,7 +2,7 @@ use axum::{
     Router,
     routing::{ get, post},
 };
-use crate::{appstate::AppState};
+use crate::{appstate::AppState, handler::chats};
 use crate::handler::{
     auth,
     profile,
@@ -25,5 +25,7 @@ pub fn router(state: AppState) -> Router{
     .route("/friendrequests/{id}/decline", post(friends::decline_friend_request))
     .route("/profile/me",get(profile::me))
     .route("/profile/{userid}",get(profile::profile))
+    .route("/sync/chat", post(chats::sync_chat))
+    .route("/friends/{from}/{to}",get(friends::friends))
     .with_state(state)
 }

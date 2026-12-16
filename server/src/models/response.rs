@@ -44,6 +44,7 @@ pub struct RequestSent{
 
 #[derive(Serialize)]
 pub struct RequestAccept {
+    pub conversation_id: Uuid,
     pub friend_id: Uuid,
     pub status: String,
     pub name: String,

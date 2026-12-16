@@ -14,6 +14,6 @@ pub async fn ws_upgrade(
 ) -> Response{
     ws.max_message_size(16*1024)
     .on_upgrade(move |socket| 
-        websocket::handle_ws(socket, user.id, state.clients)
+        websocket::handle_ws(socket, user.id, state)
     )
 }

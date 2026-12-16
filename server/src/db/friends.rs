@@ -4,9 +4,36 @@ use super::rows::{
     PendingRequestRow,
     FriendRequest,
     AcceptedRequestRow,
+    FriendInfo
 };
 
 use crate::errors::{AppResult,AppError};
+
+
+pub async fn friends(
+    pool: &PgPool,
+    user_id: Uuid,
+    n1: i64,
+    n2: i64,
+) -> Result<Vec<FriendInfo>, sqlx::Error> {
+    if n1 < 1 || n2 < n1 {
+        return Ok(Vec::new());
+    }
+
+    sqlx::query_as::<_, FriendInfo>(
+        "SELECT u.id AS friend_id, u.username, u.name, u.profile_pic
+         FROM friends f
+         JOIN users u ON u.id = f.friend_id
+         WHERE f.user_id = $1
+         ORDER BY u.username ASC, u.id ASC
+         LIMIT $2 OFFSET $3",
+    )
+    .bind(user_id)
+    .bind(n2 - n1 + 1) // limit: how many rows
+    .bind(n1 - 1)      // offset: how many to skip
+    .fetch_all(pool)
+    .await
+}
 
 
 pub async fn friend_count(
@@ -153,7 +180,6 @@ pub async fn accept_request(
         r#"
         SELECT
             r.status,
-            false AS just_accepted,
             s.id AS sender_id,
             s.name AS sender_name,
             s.username AS sender_username,

@@ -2,21 +2,34 @@ use axum::{Json, extract::{Path, Query, State}};
 use serde::Deserialize;
 use uuid::Uuid;
 use crate::{
-    websocket,
     appstate::AppState, db::{
-        friends, rows::PendingRequestRow
-    }, 
-    errors::AppResult, 
-    extractor::AuthUser,
-    models::response::{
+        chats, friends, rows::{FriendInfo, PendingRequestRow}
+    }, errors::AppResult, extractor::AuthUser, models::response::{
         RequestAccept, RequestDeclined, RequestSent
-    },
+    }, websocket,
 };
 
 #[derive(Deserialize)]
 pub struct FriendRequestParams{
     from: i64,
     to: i64,
+}
+
+pub async fn friends(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path((from,to)): Path<(i64,i64)>
+)-> AppResult<Json<Vec<FriendInfo>>>{
+    Ok(
+        Json(
+            friends::friends(
+                &state.db, 
+                user.id, 
+                from, 
+                to
+            ).await?
+        )
+    )
 }
 
 pub async fn friend_requests(
@@ -61,7 +74,12 @@ pub async fn accept_friend_request(
     Path(sender_id): Path<Uuid>,
 ) -> AppResult<Json<RequestAccept>> {
     let f = friends::accept_request(&state.db, user.id, sender_id).await?;
+    let conversation=chats::create_conversation(
+        &state.db, 
+        f.acceptor_id, 
+        f.sender_id).await?;
     let event=websocket::events::WebSocketEvent::AcceptedFriendRequest { 
+        conversation_id: conversation.conversation_id,
         friend_id: f.acceptor_id, 
         username: f.acceptor_username.clone(), 
         name: f.acceptor_name.clone(), 
@@ -70,6 +88,7 @@ pub async fn accept_friend_request(
     };
     websocket::push(&state, f.sender_id, event).await;
     Ok(Json(RequestAccept {
+        conversation_id: conversation.conversation_id,
         friend_id: f.sender_id,
         status: f.status,
         name: f.sender_name,

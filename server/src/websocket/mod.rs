@@ -1,24 +1,26 @@
 pub mod events;
+pub mod chats;
 
-use std::{sync::{Arc}, time::Duration};
+use std::{ time::Duration};
 use axum::extract::ws::{Message, WebSocket};
 use futures_util::{SinkExt, StreamExt};
-use dashmap::DashMap;
 use uuid::Uuid;
 use tokio::sync::mpsc;
-use events::WebSocketEvent;
 
-use crate::appstate::AppState;
+use crate::{appstate::AppState, websocket::events::WebSocketEvent::ChatSent};
+use events::WebSocketEvent::{
+    self,
+};
 
 
 pub async fn handle_ws(
     socket: WebSocket,
     user_id: Uuid,
-    clients: Arc<DashMap<Uuid,mpsc::Sender<Message>>>,
+    state: AppState,
 )->(){
     let (mut sink, mut stream)=socket.split();
     let (tx, mut rx)=mpsc::channel::<Message>(64);
-    clients.insert(user_id, tx.clone());
+    state.clients.insert(user_id, tx.clone());
     let mut send_task = tokio::spawn(async move {
         let mut ticker = tokio::time::interval(Duration::from_secs(25));
         loop {
@@ -38,7 +40,7 @@ pub async fn handle_ws(
         }
     });
 
-    let recv_state = clients.clone();
+    let rec_state=state.clone();
     let mut recv_task = tokio::spawn(async move {
         loop {
             // any incoming frame (including pongs) resets this 60s idle timer
@@ -48,7 +50,7 @@ pub async fn handle_ws(
                 Ok(Some(Err(_))) => break,                // protocol/network error
                 Ok(Some(Ok(Message::Close(_)))) => break, // client closed
                 Ok(Some(Ok(Message::Text(text)))) => {
-                    handle_text(&recv_state, user_id, text.as_str()).await;
+                    handle_text(&rec_state, user_id, text.as_str()).await;
                 }
                 Ok(Some(Ok(_))) => {} // Ping/Pong/Binary: ignore
             }
@@ -61,13 +63,25 @@ pub async fn handle_ws(
     }
 
     // cleanup, but only if the registry still holds OUR sender
-    clients.remove_if(&user_id, |_, s| s.same_channel(&tx));
+    state.clients.remove_if(&user_id, |_, s| s.same_channel(&tx));
 
     ()
 }
 
-async fn handle_text(_: &Arc<DashMap<Uuid,mpsc::Sender<Message>>>, _: Uuid, _: &str) {
-    //nothing
+async fn handle_text(state: &AppState, id: Uuid, text: &str) {
+    let event=match serde_json::from_str::<WebSocketEvent>(text){
+        Ok(event)=> event,
+        Err(_) => return,
+    };
+    match event {
+        ChatSent { 
+            chat_id,
+            sender_id, 
+            reciever_id, 
+            message 
+        } => chats::chat(state, chat_id, id, reciever_id, message).await,
+        _=> (),
+    };
 }
 
 
