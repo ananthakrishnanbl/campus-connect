@@ -1,10 +1,8 @@
-use crate::{
-    appstate::User,
-    errors::{self, AppResult},
-};
-use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
+
+use super::client::ApiClient;
+use crate::{appstate::User, errors::AppResult};
 
 #[derive(Serialize, Deserialize)]
 pub struct RegisterRequest {
@@ -24,38 +22,20 @@ pub struct LoginRequest {
     pub password: String,
 }
 
-#[derive(Serialize,Deserialize)]
-pub struct RefreshRequest{
+#[derive(Serialize, Deserialize)]
+pub struct RefreshRequest {
     pub refresh_token: String,
-    pub user_id: Uuid
+    pub user_id: Uuid,
 }
 
-pub async fn register(url: &str, http: &Client, request: &RegisterRequest) -> AppResult<User> {
-    let response = http
-        .post(format!("{url}/register"))
-        .json(request)
-        .send()
-        .await?;
-    let response = errors::check(response).await?;
-    Ok(response.json().await?)
+pub async fn register(api: &ApiClient, request: &RegisterRequest) -> AppResult<User> {
+    api.post("/register", None, request).await
 }
 
-pub async fn login(url: &str, http: &Client, request: &LoginRequest) -> AppResult<User> {
-    let response = http
-        .post(format!("{url}/login"))
-        .json(request)
-        .send()
-        .await?;
-    let response = errors::check(response).await?;
-    Ok(response.json().await?)
+pub async fn login(api: &ApiClient, request: &LoginRequest) -> AppResult<User> {
+    api.post("/login", None, request).await
 }
 
-pub async fn refresh(url: &str, http: &Client, request: &RefreshRequest) -> AppResult<User> {
-    let response = http
-        .post(format!("{url}/refresh"))
-        .json(request)
-        .send()
-        .await?;
-    let response = errors::check(response).await?;
-    Ok(response.json().await?)
+pub async fn refresh(api: &ApiClient, request: &RefreshRequest) -> AppResult<User> {
+    api.post("/refresh", None, request).await
 }

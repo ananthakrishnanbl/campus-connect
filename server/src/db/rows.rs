@@ -90,3 +90,13 @@ pub struct Conversation {
     pub user_id: Uuid,
     pub peer_id: Uuid,
 }
+
+#[derive(sqlx::FromRow, Serialize)]
+pub struct SyncChatInfo{
+    pub conversation_id: Uuid,
+    pub user_id: Uuid,
+    pub peer_id: Uuid,
+    pub unread_count: i64,
+    pub last_messaged_at: DateTime<Utc>,
+    pub undelivered_count: i64,
+}

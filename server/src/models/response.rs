@@ -1,5 +1,6 @@
 use serde::{Serialize};
 use uuid::Uuid;
+use crate::db::rows::SyncChatInfo;
 
 #[derive(Serialize)]
 pub struct Tokens{
@@ -56,4 +57,9 @@ pub struct RequestAccept {
 pub struct RequestDeclined {
     pub sender_id: Uuid,
     pub status: String,
+}
+
+#[derive(Serialize)]
+pub struct SyncInfo{
+    pub chat: Vec<SyncChatInfo>
 }

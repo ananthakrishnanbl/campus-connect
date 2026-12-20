@@ -2,11 +2,11 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
-use tokio::sync::{Notify, RwLock, mpsc};
+use tokio::sync::{Mutex, Notify, RwLock, mpsc};
 use tokio_tungstenite::tungstenite::Message;
 use uuid::Uuid;
 
-use crate::{config::Config, errors::AppResult};
+use crate::{api::client::ApiClient, config::Config, errors::AppResult};
 
 /// Field names match the backend's JSON.
 #[derive(Clone, Deserialize)]
@@ -15,8 +15,8 @@ pub struct Tokens {
     pub refresh_tokens: String,
 }
 
-#[derive(Clone,Serialize,Deserialize)]
-pub enum Auth{
+#[derive(Clone, Serialize, Deserialize)]
+pub enum Auth {
     LoggedIn,
     LoggedOut,
     OfflineLoggedIn,
@@ -44,6 +44,10 @@ pub struct Session {
 
 pub struct AppState {
     pub config: Config,
+    /// All backend HTTP calls go through this (base url, `check`, bearer header).
+    pub api: ApiClient,
+    /// Kept so your existing users/friends api code still compiles.
+    /// Move those calls onto `ApiClient` when you get to them, then delete this field.
     pub http: reqwest::Client,
     pub db: SqlitePool,
     pub auth: RwLock<Auth>,
@@ -51,6 +55,8 @@ pub struct AppState {
     pub session: RwLock<Option<Session>>,
     /// Signalled when the server rejects the session's token.
     pub session_expired: Notify,
+    /// The running websocket reconnect loop, so `session::begin/end` can replace or stop it.
+    pub ws_task: Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
 }
 
 impl AppState {
@@ -59,6 +65,7 @@ impl AppState {
             .connect_timeout(config.connect_timeout)
             .timeout(config.request_timeout)
             .build()?;
+        let api = ApiClient::new(config.http_url.clone(), http.clone());
 
         std::fs::create_dir_all(&config.app_data_dir)?;
         let options = SqliteConnectOptions::new()
@@ -70,14 +77,19 @@ impl AppState {
             .max_connections(4)
             .connect_with(options)
             .await?;
-        let auth=Auth::Loading;
+
+        // Create/upgrade the tables once at startup (it used to run on every login/register).
+        crate::db::create_tables(&db).await?;
+
         Ok(Self {
             config,
+            api,
             http,
             db,
-            auth: RwLock::new(auth),
+            auth: RwLock::new(Auth::Loading),
             session: RwLock::new(None),
             session_expired: Notify::new(),
+            ws_task: Mutex::new(None),
         })
     }
 }

@@ -5,7 +5,8 @@ use crate::errors::AppResult;
 
 use super::rows::{
     Chat,
-    Conversation
+    Conversation,
+    SyncChatInfo,
 };
 
 pub async fn get_user_conversation_ids(
@@ -81,13 +82,13 @@ pub async fn get_chats_after_seq_for_conversations(
     .await
 }
 
-pub async fn get_chats_range(
+pub async fn get_chats_before_seq(
     pool: &PgPool,
     conversation_id: Uuid,
-    n1: i64,
-    n2: i64,
+    seq: i64,
+    n: i64,
 ) -> Result<Vec<Chat>, sqlx::Error> {
-    if n1 < 1 || n2 < n1 {
+    if n < 1 {
         return Ok(Vec::new());
     }
 
@@ -96,16 +97,17 @@ pub async fn get_chats_range(
                 created_at, delivered_at, read_at
          FROM chats
          WHERE conversation_id = $1
-         ORDER BY created_at DESC, seq DESC
-         LIMIT $2 OFFSET $3",
+           AND seq < $2
+         ORDER BY seq DESC
+         LIMIT $3",
     )
     .bind(conversation_id)
-    .bind(n2 - n1 + 1) // limit
-    .bind(n1 - 1)      // offset
+    .bind(seq)
+    .bind(n)
     .fetch_all(pool)
     .await?;
 
-    chats.reverse(); // now oldest-first within this batch
+    chats.reverse(); // oldest-first within this batch
     Ok(chats)
 }
 
@@ -203,5 +205,41 @@ pub async fn create_conversation(
         .bind(peer_id)
         .fetch_one(pool)
         .await?
+    )
+}
+
+/// One row per conversation of `user_id` that has at least one message with
+/// `seq > after_seq`. Counts are totals (not limited to `after_seq`) and only
+/// include messages sent by the peer. Conversations with no messages are
+/// skipped. Most recently active conversation first.
+pub async fn get_sync_chat_info(
+    pool: &PgPool,
+    user_id: Uuid,
+    after_seq: i64,
+) -> AppResult<Vec<SyncChatInfo>> {
+    Ok(
+    sqlx::query_as::<_, SyncChatInfo>(
+        "SELECT
+             c.conversation_id,
+             c.user_id,
+             c.peer_id,
+             COUNT(*) FILTER (
+                 WHERE ch.sender_id = c.peer_id AND ch.read_at IS NULL
+             ) AS unread_count,
+             MAX(ch.created_at) AS last_messaged_at,
+             COUNT(*) FILTER (
+                 WHERE ch.sender_id = c.peer_id AND ch.delivered_at IS NULL
+             ) AS undelivered_count
+         FROM conversations c
+         JOIN chats ch ON ch.conversation_id = c.conversation_id
+         WHERE c.user_id = $1
+         GROUP BY c.conversation_id, c.user_id, c.peer_id
+         HAVING MAX(ch.seq) > $2
+         ORDER BY last_messaged_at DESC",
+    )
+    .bind(user_id)
+    .bind(after_seq)
+    .fetch_all(pool)
+    .await?
     )
 }

@@ -1,42 +1,42 @@
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use serde::{Serialize,Deserialize};
+
 use crate::db::rows::Chat;
 
-
-#[derive(Serialize, Deserialize, Clone)]
+/// App -> server. No sender_id: the server uses the id of the authenticated socket.
+#[derive(Deserialize)]
 #[serde(tag = "type", content = "data", rename_all = "snake_case")]
-pub enum WebSocketEvent{
-    FriendRequest{
-        sender_id: uuid::Uuid,
+pub enum ClientEvent {
+    SendChat {
+        chat_id: Uuid,
+        receiver_id: Uuid,
+        body: String,
+    },
+    Typing {
+        receiver_id: Uuid,
+    },
+}
+
+/// Server -> app. Must match the app's `ServerEvent`.
+#[derive(Serialize, Clone)]
+#[serde(tag = "type", content = "data", rename_all = "snake_case")]
+pub enum ServerEvent {
+    FriendRequest {
+        sender_id: Uuid,
         username: String,
         name: String,
         profile_pic: Option<String>,
     },
-    AcceptedFriendRequest{
+    FriendRequestAccepted {
         conversation_id: Uuid,
         friend_id: Uuid,
         username: String,
         name: String,
         profile_pic: Option<String>,
-        friends_count: i64
+        friends_count: i64,
     },
-    ChatSent{
-        chat_id: Uuid,
-        sender_id: Uuid,
-        reciever_id: Uuid,
-        message: String,
-    },
-    ChatRecieved{
-        chat: Chat
-    },
-    ChatSuccess{
-        chat_id: Uuid,
-        chat: Chat
-    },
-    ChatError{
-        chat_id: Uuid,
-    },
-    Typing{
-        id: Uuid
-    },
+    ChatReceived { chat: Chat },
+    ChatAck { chat_id: Uuid, chat: Chat },
+    ChatFailed { chat_id: Uuid },
+    Typing { sender_id: Uuid },
 }

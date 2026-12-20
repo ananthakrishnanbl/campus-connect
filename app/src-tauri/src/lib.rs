@@ -2,17 +2,15 @@ mod api;
 mod appstate;
 mod commands;
 mod config;
+mod db;
 mod errors;
+mod services;
+mod session;
 mod websocket;
 
 use tauri::{Emitter, Manager};
-use tauri_plugin_keyring_store::KeyringExt;
-use uuid::Uuid;
 
-use crate::{
-    appstate::{AppState, Auth},
-    config::Config,
-};
+use crate::{appstate::AppState, config::Config};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -21,34 +19,17 @@ pub fn run() {
         .setup(|app| {
             let app_data_dir = app.path().app_data_dir()?;
             let config = Config::load(app_data_dir)?;
-            // Starts in `Auth::Loading` until the restore below finishes.
+            // Starts in `Auth::Loading` until `session::restore` finishes.
             let state = tauri::async_runtime::block_on(AppState::new(config))?;
             app.manage(state);
 
+            // 1. Restore a saved session (keyring -> refresh -> session::begin).
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
-                let state = handle.state::<AppState>();
-                let store = &handle.keyring().store;
-
-                let refresh_token = store.get_password("auth.refresh_token").ok().flatten();
-                let user_id = store
-                    .get_password("auth.user_id")
-                    .ok()
-                    .flatten()
-                    .and_then(|id| Uuid::parse_str(&id).ok());
-
-                match (refresh_token, user_id) {
-                    (Some(token), Some(id)) => {
-                        if let Err(error) =
-                            commands::auth::authenticate(&handle, &state, token, id).await
-                        {
-                            tracing::warn!(%error, "could not restore session");
-                        }
-                    }
-                    _ => *state.auth.write().await = Auth::LoggedOut,
-                }
+                session::restore(&handle).await;
             });
 
+            // 2. Tell the UI when the server rejects our token.
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 let state = handle.state::<AppState>();
@@ -65,6 +46,10 @@ pub fn run() {
             commands::auth::is_authenticated,
             commands::auth::login,
             commands::auth::register,
+            commands::auth::logout,
+            commands::chats::send_chat,
+            commands::chats::get_conversations,
+            commands::chats::get_conversation_chats,
             commands::users::search_user,
             commands::friends::recieved_friend_requests,
             commands::friends::accept_friend_request,

@@ -1,26 +1,19 @@
-use axum::extract::{ State, Json};
+use axum::extract::{Json, Query, State};
 
 use crate::{
-    appstate::AppState, 
-    db::{
-        rows::Chat,
-        chats
-    }, 
-    errors::AppResult, 
-    extractor::AuthUser, 
-    models::request::SyncRequest
+    appstate::AppState,
+    db::chats,
+    errors::AppResult,
+    extractor::AuthUser,
+    models::{request::SyncRequest, response::SyncInfo},
 };
 
-pub async fn sync_chat(
+
+pub async fn sync(
     State(state): State<AppState>,
     user: AuthUser,
-    Json(seq): Json<SyncRequest>
-) -> AppResult<Json<Vec<Chat>>>{
-    let conversation_ids=chats::get_user_conversation_ids(&state.db, user.id).await?;
-    let chats=chats::get_chats_after_seq_for_conversations(&state.db, &conversation_ids, seq.sync_seq).await?;
-    Ok(
-        Json(
-            chats
-        )
-    )
+    Query(req): Query<SyncRequest>,
+) -> AppResult<Json<SyncInfo>> {
+    let chat = chats::get_sync_chat_info(&state.db, user.id, req.sync_seq).await?;
+    Ok(Json(SyncInfo { chat }))
 }
