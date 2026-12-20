@@ -58,7 +58,7 @@ pub async fn send_friend_request(
         receiver_id: request.reciever_id,
         status: request.status.clone()
     };
-    let event=websocket::events::WebSocketEvent::FriendRequest { 
+    let event=websocket::events::ServerEvent::FriendRequest { 
         sender_id: request.sender_id, 
         username: request.sender_username, 
         name: request.sender_name, 
@@ -78,7 +78,7 @@ pub async fn accept_friend_request(
         &state.db, 
         f.acceptor_id, 
         f.sender_id).await?;
-    let event=websocket::events::WebSocketEvent::AcceptedFriendRequest { 
+    let event=websocket::events::ServerEvent::FriendRequestAccepted {  
         conversation_id: conversation.conversation_id,
         friend_id: f.acceptor_id, 
         username: f.acceptor_username.clone(), 
